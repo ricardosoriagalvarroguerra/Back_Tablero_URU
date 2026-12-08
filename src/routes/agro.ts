@@ -51,6 +51,7 @@ export function registerAgro(app: FastifyInstance): void {
       faena: valOf(m, 'faena'),
       faenaPeriodo: txtOf(m, 'faena_periodo'),
       destinos: destinos.map((d) => ({ pais: d.pais, valor: d.valor })),
+      destinosAsof: txtOf(m, 'destinos_asof') || undefined,
       asof: asofOf(m, 'resumen') || asofOf(m, 'export_total'),
       fuente: srcOf(m, 'resumen') || srcOf(m, 'export_total'),
       resumen: txtOf(m, 'resumen'),
