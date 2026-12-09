@@ -46,6 +46,7 @@ export function registerExterno(app: FastifyInstance): void {
         source: srcOf(m, 'balanza_export'),
       },
       destinos: destinos.map((d) => ({ pais: d.pais, valor: d.valor })),
+      destinosAsof: txtOf(m, 'destinos_asof') || undefined,
       turismo: {
         ingresosUsd: valOf(m, 'turismo_ingresos'),
         visitantes: valOf(m, 'turismo_visitantes'),
