@@ -22,6 +22,7 @@ import { registerIngesta } from './routes/ingesta.ts';
 import { registerRegion } from './routes/region.ts';
 import { registerAlertas } from './routes/alertas.ts';
 import { runIngest } from './ingest/index.ts';
+import { programarIngesta } from './ingest/programar.ts';
 
 const app = Fastify({ logger: true });
 
@@ -52,7 +53,9 @@ registerIngesta(app);
 registerRegion(app);
 registerAlertas(app);
 
+let cancelarIngesta = () => {};
 const shutdown = async () => {
+  cancelarIngesta();
   await app.close();
   await pool.end();
   process.exit(0);
@@ -79,3 +82,5 @@ try {
 if (process.env.INGEST_ON_BOOT !== 'false') {
   runIngest(app.log).catch((err) => app.log.error({ err }, 'falló la ingesta al arrancar'));
 }
+// Y todos los días a las horas de INGEST_HORAS.
+cancelarIngesta = programarIngesta(app.log);
