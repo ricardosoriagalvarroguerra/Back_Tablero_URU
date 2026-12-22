@@ -83,7 +83,7 @@ el servicio:
 | Método y ruta | Módulo | Devuelve |
 |---|---|---|
 | `GET /api/health` | — | ping a la BDR |
-| `GET /api/indicadores` | A | KPIs (valor, delta, extra, spark 12m + `periodos`) |
+| `GET /api/indicadores` | A | KPIs (valor, delta, extra, spark de 12 observaciones + `periodos`; 40 en las diarias; `fechas` reales en diarias y semanales) |
 | `GET /api/indicadores/:codigo` | A | + serie histórica completa |
 | `GET /api/agro` | AG | productos del complejo, novillo, faena, destinos |
 | `GET /api/mercados` | C | UBI, bonos (USD/UYU/UI), SSLB, grado inversor, ratings |

@@ -24,6 +24,7 @@ interface IndicadorRow {
   extra_tono: 'pos' | 'neg' | 'neutral' | null;
   spark: number[] | null;
   periodos: (string | null)[] | null;
+  fechas: string[] | null;
   historico: { periodo: string; valor: number }[] | null;
   historico_nota: string | null;
   fecha_iso: string | null;
@@ -44,6 +45,8 @@ function toKpi(r: IndicadorRow) {
     spark: r.spark ?? [],
     // etiquetas de período alineadas con spark (sólo si están todas)
     periodos: r.periodos && r.periodos.every((p) => p != null) ? r.periodos : undefined,
+    // fechas reales de spark: sólo donde el espaciado no es regular (dólar, novillo)
+    fechas: r.fechas && ['diaria', 'semanal'].includes(r.periodicidad) ? r.fechas : undefined,
     // serie anual larga (2015 → hoy); json_agg devuelve valores numéricos
     historico: r.historico ?? undefined,
     historicoNota: r.historico_nota ?? undefined,
@@ -62,7 +65,7 @@ function toKpi(r: IndicadorRow) {
 const SELECT_INDICADORES = `
   SELECT id, codigo, nombre, unidad, categoria, sentido, decimales, definicion, asof,
          fuente, fecha_dato, valor, variacion, variacion_etiqueta,
-         extra_label, extra_valor, extra_tono, spark, periodos, historico, historico_nota,
+         extra_label, extra_valor, extra_tono, spark, periodos, fechas, historico, historico_nota,
          to_char(fecha_dato, 'YYYY-MM-DD') AS fecha_iso, periodicidad::text AS periodicidad
   FROM v_indicadores_actuales
   ORDER BY id`;

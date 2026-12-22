@@ -450,12 +450,16 @@ SELECT
   f.nombre AS fuente, f.codigo AS fuente_codigo,
   i.extra_label, i.extra_valor, i.extra_tono,
   o.fecha AS fecha_dato, o.valor, o.variacion, o.variacion_etiqueta,
+  -- 12 observaciones; las series diarias (dólar, vía ingesta) llevan 40 para no perder el contexto de meses
   (SELECT array_agg(valor ORDER BY fecha)
      FROM (SELECT valor, fecha FROM indicador_observaciones
-            WHERE indicador_id = i.id ORDER BY fecha DESC LIMIT 12) s) AS spark,
+            WHERE indicador_id = i.id ORDER BY fecha DESC LIMIT (CASE WHEN i.periodicidad = 'diaria' THEN 40 ELSE 12 END)) s) AS spark,
   (SELECT array_agg(periodo ORDER BY fecha)
      FROM (SELECT periodo, fecha FROM indicador_observaciones
-            WHERE indicador_id = i.id ORDER BY fecha DESC LIMIT 12) s) AS periodos,
+            WHERE indicador_id = i.id ORDER BY fecha DESC LIMIT (CASE WHEN i.periodicidad = 'diaria' THEN 40 ELSE 12 END)) s) AS periodos,
+  (SELECT array_agg(to_char(fecha, 'YYYY-MM-DD') ORDER BY fecha)
+     FROM (SELECT fecha FROM indicador_observaciones
+            WHERE indicador_id = i.id ORDER BY fecha DESC LIMIT (CASE WHEN i.periodicidad = 'diaria' THEN 40 ELSE 12 END)) s) AS fechas,
   (SELECT json_agg(json_build_object('periodo', h.periodo, 'valor', h.valor) ORDER BY h.orden)
      FROM indicador_historico h WHERE h.indicador_id = i.id) AS historico,
   i.historico_nota
