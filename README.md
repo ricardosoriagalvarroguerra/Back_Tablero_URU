@@ -38,17 +38,18 @@ anteriores. `GET /api/health` informa la versión cargada (`seed.version`).
 
 | Fuente | Qué trae | Destino |
 |---|---|---|
-| `bcu` | dólar interbancario, últimos 15 días (web service SOAP de cotizaciones) | `indicador_observaciones` · `tipo_cambio` (UPSERT + delta) |
+| `bcu` | dólar interbancario, últimos 45 días (web service SOAP de cotizaciones) | `indicador_observaciones` · `tipo_cambio` (UPSERT + delta), más el máximo del año y el dato vigente de la serie anual |
 | `imf` | FMI WEO 2015–2027 para ARG BOL BRA CHL COL ECU PER PRY URY | `region_observaciones` |
 
-- `npm run ingest [fuente]` — corrida única (para el **cron de Railway**: servicio aparte con el mismo
-  repo, start command `npm run ingest`, schedule diario, p. ej. `17 11 * * *`).
+- **Todos los días** a las 11:17 y 21:17 UTC (8:17 y 18:17 en Uruguay), dentro del mismo proceso de la API
+  (`src/ingest/programar.ts`). `INGEST_HORAS` cambia las horas y `INGEST_HORAS=off` la apaga.
+- `npm run ingest [fuente]` — corrida única, a mano.
 - `POST /api/ingesta[?fuente=bcu]` con `Authorization: Bearer $INGEST_TOKEN` (503 si no hay token
   configurado, 401 si no coincide). `GET /api/ingesta` lista las últimas corridas.
 - Al arrancar la API corre una ingesta en segundo plano después del seed (`INGEST_ON_BOOT=false` la apaga).
 
-> El parser del BCU y el del FMI se probaron contra respuestas simuladas con la forma documentada de cada
-> servicio; si el BCU devuelve otra moneda o grupo, ajustar `BCU_MONEDA` / `BCU_GRUPO`.
+> Ambos lectores están verificados contra las respuestas reales de cada servicio (dic-2026). Si el BCU
+> devuelve otra moneda o grupo, ajustar `BCU_MONEDA` / `BCU_GRUPO`.
 
 ## Endpoints v0.9
 
@@ -72,6 +73,7 @@ el servicio:
 | `DB_AUTO_SEED` | opcional; `false` desactiva el auto-aprovisionamiento |
 | `INGEST_TOKEN` | secreto para `POST /api/ingesta` (sin él, el endpoint queda deshabilitado) |
 | `INGEST_ON_BOOT` | opcional; `false` evita la ingesta al arrancar |
+| `INGEST_HORAS` | opcional; horas UTC de la ingesta diaria, `HH:MM` separadas por comas (default `11:17,21:17`; `off` la apaga) |
 | `BCU_MONEDA` / `BCU_GRUPO` | opcionales (default `2225` / `0`) |
 | `CORS_ORIGIN` | URL pública del frontend (p.ej. `https://front-tablero-uru.up.railway.app`) |
 
