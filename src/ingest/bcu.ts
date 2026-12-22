@@ -29,11 +29,11 @@ function sobre(desde: string, hasta: string): string {
 </soapenv:Envelope>`;
 }
 
-/** Extrae {fecha, valor} de cada <datoscotizaciones.dato> (tolera prefijos de namespace). */
+/** Extrae {fecha, valor} de cada <datoscotizaciones.dato> (tolera prefijo de namespace y atributos: el BCU responde con xmlns="Cotiza"). */
 export function parseCotizaciones(xml: string): { fecha: string; valor: number }[] {
   const tag = (bloque: string, nombre: string) =>
     bloque.match(new RegExp(`<(?:\\w+:)?${nombre}>([^<]*)</(?:\\w+:)?${nombre}>`))?.[1]?.trim();
-  const bloques = xml.split(/<(?:\w+:)?datoscotizaciones\.dato>/).slice(1);
+  const bloques = xml.split(/<(?:\w+:)?datoscotizaciones\.dato(?:\s[^>]*)?>/).slice(1);
   const out: { fecha: string; valor: number }[] = [];
   for (const b of bloques) {
     const fecha = tag(b, 'Fecha');
