@@ -16,7 +16,7 @@ export const isoHoy = (d = new Date()) => d.toISOString().slice(0, 10);
 export const isoMenosDias = (dias: number, d = new Date()) => isoHoy(new Date(d.getTime() - dias * 86_400_000));
 
 /** User-Agent genérico: el FMI responde una página HTML de bloqueo si falta. */
-const USER_AGENT = process.env.INGEST_USER_AGENT ?? 'TableroURU-ingesta/0.9 (+https://github.com)';
+export const USER_AGENT = process.env.INGEST_USER_AGENT ?? 'ingesta-datos-publicos/1.0';
 
 export async function fetchTexto(url: string, init: RequestInit = {}, timeoutMs = 20_000): Promise<string> {
   const headers = new Headers(init.headers);

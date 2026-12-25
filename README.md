@@ -15,6 +15,7 @@ npm install
 cp .env.example .env        # ajustar DATABASE_URL si hace falta
 npm run dev                 # http://localhost:5174 (con --watch)
 npm run typecheck
+npm test                    # lectores de la ingesta contra textos reales de cada fuente
 ```
 
 Requiere la BDR creada y poblada (el esquema/seed `db/` vive en el repo del
@@ -31,25 +32,57 @@ anteriores. `GET /api/health` informa la versión cargada (`seed.version`).
 - Para desactivarlo: `DB_AUTO_SEED=false`.
 - La base del tablero se deriva íntegramente del seed: reaplicarlo reemplaza todo su contenido.
 
-## Ingesta automática (v0.9)
+## Ingesta automática
 
-`src/ingest/` tiene un módulo por fuente; cada corrida queda en `ingesta_corridas` y actualiza
-`fuente_estado` con el resultado real.
+`src/ingest/` lee las publicaciones oficiales sin claves ni servicios intermedios. Cada tarea corre en su
+propia transacción, deja constancia en `ingesta_corridas` y resume el estado de su fuente en `fuente_estado`.
 
-| Fuente | Qué trae | Destino |
-|---|---|---|
-| `bcu` | dólar interbancario, últimos 45 días (web service SOAP de cotizaciones) | `indicador_observaciones` · `tipo_cambio` (UPSERT + delta), más el máximo del año y el dato vigente de la serie anual |
-| `imf` | FMI WEO 2015–2027 para ARG BOL BRA CHL COL ECU PER PRY URY | `region_observaciones` |
+| Tarea | Qué trae | De dónde | Frecuencia del dato |
+|---|---|---|---|
+| `bcu_dolar` | dólar interbancario, máximo del año y serie anual | BCU, web service de cotizaciones | diaria |
+| `bcu_tpm` | tasa de política: cada decisión del COPOM | BCU, comunicados del COPOM | por reunión |
+| `bcu_expectativas` | inflación esperada a 12 y 24 meses (mediana de analistas) | BCU, CSV de la encuesta | mensual |
+| `bcu_reservas` | activos de reserva: cierre de mes, último día y récord | BCU, CSV diario | diaria |
+| `bcu_base` | base monetaria | BCU, CSV diario | diaria |
+| `bcu_pib` | PIB interanual, trimestral y anual, y 10 sectores | BCU, planillas de cuentas nacionales | trimestral |
+| `bcu_cuenta_corriente` | saldo de 12 meses y % del PIB | BCU, planillas de balanza de pagos y PIB | trimestral |
+| `bcu_deuda` | deuda bruta y neta del sector público, moneda y serie anual | BCU, informe de finanzas públicas | trimestral |
+| `bcu_balanza` | exportaciones, importaciones y saldo de bienes | BCU, informe mensual de comercio (PDF) | mensual |
+| `ine_ipc` | IPC mensual, acumulado e interanual | INE, listado de publicaciones | mensual |
+| `ine_ims` | salario real (IMS descontado el IPC del mismo mes) | INE | mensual |
+| `ine_ech` | desempleo, empleo y actividad | INE | mensual |
+| `ine_industria` | producción industrial (IVFIM) | INE | mensual |
+| `ine_pobreza` | pobreza en personas y hogares | INE | semestral |
+| `mef_resultado` | resultado del SPG y GC-BPS, intereses y primario | MEF, comunicado mensual | mensual |
+| `dgi_recaudacion` | recaudación bruta, variación real | DGI, informe mensual | mensual |
+| `uxxi_exportaciones` | exportaciones de bienes del mes y del año | Uruguay XXI, informe mensual (PDF) | mensual |
+| `inac_faena` | faena semanal y acumulada | INAC, planilla de faena | semanal |
+| `inac_novillo` | precio promedio del novillo en 4ª balanza | INAC, precios de hacienda (PDF) | semanal |
+| `imf_weo` | comparación regional 2015–2027, 9 países | FMI, API del WEO | abril y octubre |
 
 - **Todos los días** a las 11:17 y 21:17 UTC (8:17 y 18:17 en Uruguay), dentro del mismo proceso de la API
-  (`src/ingest/programar.ts`). `INGEST_HORAS` cambia las horas y `INGEST_HORAS=off` la apaga.
-- `npm run ingest [fuente]` — corrida única, a mano.
-- `POST /api/ingesta[?fuente=bcu]` con `Authorization: Bearer $INGEST_TOKEN` (503 si no hay token
+  (`programar.ts`), y una vez al arrancar, después del seed. `INGEST_HORAS` cambia las horas (`off` la apaga);
+  `INGEST_ON_BOOT=false` evita la del arranque. La corrida completa tarda unos 35 segundos.
+- `npm run ingest [fuente|tarea]` corre todo, una fuente (`bcu`) o una tarea (`bcu_tpm`).
+- `POST /api/ingesta[?fuente=bcu_tpm]` con `Authorization: Bearer $INGEST_TOKEN` (503 si no hay token
   configurado, 401 si no coincide). `GET /api/ingesta` lista las últimas corridas.
-- Al arrancar la API corre una ingesta en segundo plano después del seed (`INGEST_ON_BOOT=false` la apaga).
 
-> Ambos lectores están verificados contra las respuestas reales de cada servicio (dic-2026). Si el BCU
-> devuelve otra moneda o grupo, ajustar `BCU_MONEDA` / `BCU_GRUPO`.
+**Qué pasa si algo falla.** Una tarea con error no frena a las demás ni toca sus datos: el tablero conserva el
+último valor bueno con su fecha, y la corrida siguiente vuelve a probar. La fuente queda como `lag` (falló una
+parte) o `down` (falló todo). Un lector falla, en vez de adivinar, cuando cambia la redacción, cuando las
+cuentas del informe no cierran o cuando el valor cae fuera del rango razonable del indicador (`guardar.ts`).
+
+**Textos.** La descripción de cada indicador se reescribe con el dato; lo que sigue a «Contexto al …» es
+redacción humana con su fecha y la ingesta lo conserva.
+
+**Certificado del BCU.** `www.bcu.gub.uy` no envía los certificados intermedios. `red.ts` completa la cadena con
+`certs/bcu-intermedios.pem`; la verificación TLS sigue siempre activa. Si el BCU cambia de emisor, hay que
+renovar ese archivo.
+
+**No se automatiza** por falta de una publicación abierta y estable: riesgo país (EMBI/UBI), calificaciones, bonos,
+novillo de la ACG, precios internacionales (soja, trigo, leche en polvo, celulosa, arroz), energía y combustibles,
+turismo, destinos de exportación, incidencia del IPC por rubro, deuda neta de GC-BPS, proyecciones, noticias,
+agenda y análisis. Esos datos salen del seed.
 
 ## Endpoints v0.9
 
@@ -85,14 +118,14 @@ el servicio:
 | Método y ruta | Módulo | Devuelve |
 |---|---|---|
 | `GET /api/health` | — | ping a la BDR |
-| `GET /api/indicadores` | A | KPIs (valor, delta, extra, spark de 12 observaciones + `periodos`; 40 en las diarias; `fechas` reales en diarias y semanales) |
+| `GET /api/indicadores` | A | KPIs (valor, delta, extra, spark de 12 observaciones + `periodos`; 40 en las diarias; `fechas` reales en diarias, semanales y series con huecos) |
 | `GET /api/indicadores/:codigo` | A | + serie histórica completa |
 | `GET /api/agro` | AG | productos del complejo, novillo, faena, destinos |
 | `GET /api/mercados` | C | UBI, bonos (USD/UYU/UI), SSLB, grado inversor, ratings |
 | `GET /api/actividad` | AC | PIB, industria, IPC, departamentos, social |
 | `GET /api/energia` | EN | matriz renovable, exportación, combustibles, H2 |
 | `GET /api/externo` | EX | balanza, destinos, turismo, IED, deuda, commodities |
-| `GET /api/fiscal` | F$ | resultado global/primario, regla fiscal, deuda, recaudación, TPM, reservas, expectativas |
+| `GET /api/fiscal` | F$ | resultado global/primario, intereses, regla fiscal, deuda (bruta, neta y la del ancla), recaudación, TPM, reservas, expectativas |
 | `GET /api/noticias?tag=` | D | feed (filtrable) |
 | `GET /api/noticias/:codigo` | D | cuerpo + términos + vínculos |
 | `GET /api/eventos` | E | calendario próximos 30 días |

@@ -1,5 +1,5 @@
 // Ingesta bajo demanda.
-//   POST /api/ingesta[?fuente=bcu]  Authorization: Bearer $INGEST_TOKEN
+//   POST /api/ingesta[?fuente=bcu | ?fuente=bcu_tpm]  Authorization: Bearer $INGEST_TOKEN
 //     503 si INGEST_TOKEN no está definido · 401 si falta o no coincide.
 //   GET  /api/ingesta               últimas corridas (público, sólo lectura).
 
@@ -35,7 +35,7 @@ export function registerIngesta(app: FastifyInstance): void {
   app.get('/api/ingesta', async () =>
     query(
       `SELECT id, fuente, inicio, fin, estado, filas, mensaje
-         FROM ingesta_corridas ORDER BY inicio DESC LIMIT 20`,
+         FROM ingesta_corridas ORDER BY inicio DESC LIMIT 60`,
     ),
   );
 }

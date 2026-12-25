@@ -25,6 +25,7 @@ export function registerFiscal(app: FastifyInstance): void {
         periodo: txtOf(m, 'result_primario_periodo'),
         source: srcOf(m, 'result_primario_pct'),
       },
+      interesesPct: valOf(m, 'intereses_pct'),
       reglaFiscal: {
         resultadoEstructural: valOf(m, 'regla_estructural'),
         topeGastoReal: valOf(m, 'regla_gasto'),
@@ -36,6 +37,9 @@ export function registerFiscal(app: FastifyInstance): void {
       deuda: {
         brutaPct: valOf(m, 'deuda_bruta_pct'),
         netaPct: valOf(m, 'deuda_neta_pct'),
+        // Gobierno Central-BPS: la que se compara con el ancla de 65% (Ley 20.446)
+        netaGcPct: valOf(m, 'deuda_neta_gc_pct'),
+        netaGcAsof: asofOf(m, 'deuda_neta_gc_pct'),
         monedaLocalPct: valOf(m, 'deuda_moneda_local_pct'),
         asof: asofOf(m, 'deuda_bruta_pct'),
         source: srcOf(m, 'deuda_bruta_pct'),
