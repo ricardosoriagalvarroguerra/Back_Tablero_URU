@@ -2,7 +2,7 @@
 // Agnóstica del país: descarga cada indicador completo (la API ignora el filtro
 // de países), filtra en el cliente y hace UPSERT en `region_observaciones`.
 
-import type { FuenteIngesta } from './tipos.ts';
+import type { Tarea } from './tipos.ts';
 import { fetchTexto, isoHoy } from './util.ts';
 
 const BASE = process.env.IMF_API_URL ?? 'https://www.imf.org/external/datamapper/api/v1';
@@ -16,8 +16,9 @@ export const ANIO_PROYECCION = 2026;
 
 type Payload = { values?: Record<string, Record<string, Record<string, number | null>>> };
 
-export const fuenteImf: FuenteIngesta = {
-  codigo: 'imf',
+export const tareaWeo: Tarea = {
+  id: 'imf_weo',
+  fuente: 'imf',
   async run(client) {
     const vintage = `FMI WEO · descargado ${isoHoy()}`;
     let filas = 0;
@@ -46,12 +47,11 @@ export const fuenteImf: FuenteIngesta = {
         }
       }
     }
-    if (!valores) return { estado: 'error', filas: 0, mensaje: 'el DataMapper no devolvió valores' };
+    if (!valores) throw new Error('el DataMapper no devolvió valores');
     return {
-      estado: filas ? 'ok' : 'sin_cambios',
       filas,
       mensaje: `${valores} valores (${INDICADORES_REGION.length} indicadores × ${PAISES_REGION.length} países)`,
-      ultima: `WEO ${isoHoy()}`,
+      dato: isoHoy(),
     };
   },
 };

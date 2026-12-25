@@ -31,6 +31,12 @@ interface IndicadorRow {
   periodicidad: string;
 }
 
+/** ¿Hay huecos o puntos a mitad de período? (los meses y trimestres varían menos que eso) */
+function irregular(fechas: string[]): boolean {
+  const saltos = fechas.slice(1).map((f, i) => Date.parse(f) - Date.parse(fechas[i]));
+  return saltos.length > 1 && Math.max(...saltos) > 1.3 * Math.min(...saltos);
+}
+
 function toKpi(r: IndicadorRow) {
   return {
     id: r.codigo,
@@ -45,8 +51,8 @@ function toKpi(r: IndicadorRow) {
     spark: r.spark ?? [],
     // etiquetas de período alineadas con spark (sólo si están todas)
     periodos: r.periodos && r.periodos.every((p) => p != null) ? r.periodos : undefined,
-    // fechas reales de spark: sólo donde el espaciado no es regular (dólar, novillo)
-    fechas: r.fechas && ['diaria', 'semanal'].includes(r.periodicidad) ? r.fechas : undefined,
+    // fechas reales de spark: sólo donde el espaciado no es regular (dólar, novillo, tasa, reservas)
+    fechas: r.fechas && (['diaria', 'semanal'].includes(r.periodicidad) || irregular(r.fechas)) ? r.fechas : undefined,
     // serie anual larga (2015 → hoy); json_agg devuelve valores numéricos
     historico: r.historico ?? undefined,
     historicoNota: r.historico_nota ?? undefined,
